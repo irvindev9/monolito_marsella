@@ -4,6 +4,8 @@ export const useAdminStore = defineStore('adminStore', {
     id: "adminStore",
     state: () => ({
         activeTab: 'users',
+        previousTab: 'address',
+        selectedAddressId: null,
         isLoading: false,
     }),
     getters: {
@@ -17,6 +19,13 @@ export const useAdminStore = defineStore('adminStore', {
     actions: {
         setActiveTab(tab) {
             this.activeTab = tab;
+        },
+        openAddressDetail(houseId) {
+            if (this.activeTab !== 'addressDetail') {
+                this.previousTab = this.activeTab;
+            }
+            this.selectedAddressId = houseId;
+            this.activeTab = 'addressDetail';
         },
         setIsLoading(isLoading) {
             this.isLoading = isLoading;

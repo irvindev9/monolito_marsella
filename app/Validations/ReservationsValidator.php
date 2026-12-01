@@ -153,11 +153,38 @@ class ReservationsValidator
         return $this->errors;
     }
 
+    public static function currentPeriod(?int $seasonDuration = null): array
+    {
+        if ($seasonDuration === null) {
+            $setting = Config::where('slug', 'sd')->value('setting');
+            $seasonDuration = $setting !== null ? (int) $setting : 1;
+        }
+
+        [$firstMonth, $lastMonth] = self::monthsRangeForDuration($seasonDuration);
+        $year = date('Y');
+        $start = sprintf('%s-%02d-01 00:00:00', $year, $firstMonth);
+        $end = date('Y-m-t 23:59:59', strtotime(sprintf('%s-%02d-01', $year, $lastMonth)));
+        $label = $firstMonth === $lastMonth
+            ? self::monthName($firstMonth) . ' ' . $year
+            : self::monthName($firstMonth) . ' - ' . self::monthName($lastMonth) . ' ' . $year;
+
+        return [
+            'start' => $start,
+            'end' => $end,
+            'label' => $label,
+        ];
+    }
+
     private function monthsRange()
     {
-        $actualMonth = date('m');
+        return self::monthsRangeForDuration((int) $this->seasonDuration);
+    }
 
-        switch ($this->seasonDuration) {
+    private static function monthsRangeForDuration(int $seasonDuration): array
+    {
+        $actualMonth = (int) date('m');
+
+        switch ($seasonDuration) {
             case 12:
                 return [1, 12];
 
@@ -207,7 +234,7 @@ class ReservationsValidator
                 return [11, 12];
 
             default:
-                return [intval($actualMonth), intval($actualMonth)];
+                return [$actualMonth, $actualMonth];
         }
     }
 
@@ -234,6 +261,11 @@ class ReservationsValidator
     }
 
     private function getMonthName($month)
+    {
+        return self::monthName((int) $month);
+    }
+
+    private static function monthName(int $month): string
     {
         $months = [
             1 => 'Enero',

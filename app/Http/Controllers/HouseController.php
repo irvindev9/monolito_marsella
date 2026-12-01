@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\House;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Validations\ReservationsValidator;
 
 class HouseController extends Controller
 {
@@ -45,7 +46,25 @@ class HouseController extends Controller
      */
     public function show(string $id)
     {
-        //
+        $house = House::with([
+            'street',
+            'users' => fn ($query) => $query->orderByDesc('is_primary')->orderBy('name'),
+        ])->findOrFail($id);
+
+        $period = ReservationsValidator::currentPeriod();
+        $approvedReservations = Reservation::where('house_id', $house->id)->where('is_approved', 1);
+
+        return response()->json([
+            'id' => $house->id,
+            'house_number' => $house->house_number,
+            'street' => $house->street,
+            'users' => $house->users,
+            'total_reservations' => (clone $approvedReservations)->count(),
+            'current_period_reservations' => (clone $approvedReservations)
+                ->whereBetween('reservation_date', [$period['start'], $period['end']])
+                ->count(),
+            'current_period_label' => $period['label'],
+        ]);
     }
 
     /**

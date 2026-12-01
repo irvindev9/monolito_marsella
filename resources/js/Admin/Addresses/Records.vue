@@ -1,6 +1,10 @@
 <script setup>
+import PrimaryButton from '@/Components/PrimaryButton.vue';
 import DangerButton from '@/Components/DangerButton.vue';
+import { useAdminStore } from '@/Stores/adminStore';
 import { toast } from 'vue3-toastify';
+
+const store = useAdminStore();
 
 const props = defineProps({
     addresses: {
@@ -47,7 +51,11 @@ async function deleteAddress(house_id) {
                 <td class="border px-4 py-2" data-label="Calle">{{ address.street.name }}</td>
                 <td class="border px-4 py-2" data-label="Número">{{ address.house_number }}</td>
                 <td class="border px-4 py-2 text-center" data-label="Acciones">
-                    <DangerButton @click="deleteAddress(address.id)">
+                    <PrimaryButton class="m-1" @click="store.openAddressDetail(address.id)">
+                        <i class="bi bi-eye mr-1"></i>
+                        Detalles
+                    </PrimaryButton>
+                    <DangerButton class="m-1" @click="deleteAddress(address.id)">
                         <i class="bi bi-trash"></i>
                         Borrar
                     </DangerButton>

@@ -1,7 +1,10 @@
 <script setup>
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import DangerButton from '@/Components/DangerButton.vue';
+import { useAdminStore } from '@/Stores/adminStore';
 import { toast } from 'vue3-toastify';
+
+const store = useAdminStore();
 
 const props = defineProps({
     users: {
@@ -47,7 +50,15 @@ async function deleteUser(id) {
                     </span>
                 </td>
                 <td class="border px-4 py-2" data-label="Email">{{ user.email }}</td>
-                <td class="border px-4 py-2" data-label="Domicilio">{{ user.house ? `${user.house.street.name} ${user.house.house_number}` : '' }}
+                <td class="border px-4 py-2" data-label="Domicilio">
+                    <button
+                        v-if="user.house"
+                        type="button"
+                        class="text-blue-600 hover:underline text-left"
+                        @click="store.openAddressDetail(user.house.id)"
+                    >
+                        {{ `${user.house.street.name} ${user.house.house_number}` }}
+                    </button>
                 </td>
                 <td class="border px-4 py-2 text-center" data-label="Acciones">
                     <PrimaryButton class="m-1" @click="editUser(user.id)">

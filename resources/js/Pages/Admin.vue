@@ -3,6 +3,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AdminNavbar from '@/Admin/AdminNavbar.vue';
 import Users from '@/Admin/Users.vue';
 import Addresses from '@/Admin/Addresses.vue';
+import AddressDetail from '@/Admin/AddressDetail.vue';
 import Club from '@/Admin/Club.vue';
 import Events from '@/Admin/Events.vue';
 import AddEvent from '@/Admin/AddEvent.vue';
@@ -59,6 +60,8 @@ watch(() => store.activeTab, () => {
                 <Users v-if="activeTab === 'users'" />
 
                 <Addresses v-if="activeTab === 'address'" />
+
+                <AddressDetail v-if="activeTab === 'addressDetail'" />
 
                 <Club v-if="activeTab === 'club'" />
 

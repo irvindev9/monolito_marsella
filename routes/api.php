@@ -56,6 +56,7 @@ Route::middleware(['auth:sanctum', 'verified', 'admin:sanctum'])->group(function
     Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
 
     Route::get('/addresses', [HouseController::class, 'index'])->name('house.index');
+    Route::get('/addresses/{id}', [HouseController::class, 'show'])->name('house.show');
     Route::post('/addresses', [HouseController::class, 'store'])->name('house.store');
     Route::delete('/addresses', [HouseController::class, 'destroy'])->name('house.destroy');
 
