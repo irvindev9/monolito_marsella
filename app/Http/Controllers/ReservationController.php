@@ -202,6 +202,12 @@ class ReservationController extends Controller
             return response()->json($errors, 422);
         }
 
+        if ($request->boolean('dry_run')) {
+            return response()->json([
+                'valid' => true,
+            ]);
+        }
+
         $reservation = Reservation::create([
             'house_id' => $user->house_id,
             'user_id' => $user->id,

@@ -13,6 +13,7 @@ import ModalTerms from '@/Modals/Terms.vue';
 import { fmtLong } from '@/Utils/dateFormat';
 
 const isLoading = ref(false);
+const isValidating = ref(false);
 const reservations = ref([]);
 
 const attrs = ref([]);
@@ -59,6 +60,25 @@ async function joinWaitlist() {
         toast.error(`Error: ${msg}`);
     } finally {
         isLoading.value = false;
+    }
+}
+
+async function handleReserveClick() {
+    if (!pickDate.value || isValidating.value) return;
+    isValidating.value = true;
+    try {
+        await axios.post('/api/reservations', {
+            reservation_date: pickDate.value.toDateString(),
+            dry_run: true,
+        });
+        open();
+    } catch (error) {
+        const msg = Array.isArray(error.response?.data)
+            ? error.response.data[0]
+            : (error.response?.data?.message || 'No se puede reservar esta fecha');
+        toast.error(`Error: ${msg}`);
+    } finally {
+        isValidating.value = false;
     }
 }
 
@@ -366,11 +386,12 @@ function updateCalendarAttrs() {
                     <div class="mrs-reserve-slot">
                         <button
                             class="mrs-btn mrs-btn-primary"
-                            :class="{ 'is-disabled': !pickDate || isDateTaken || isLoading }"
-                            :disabled="!pickDate || isDateTaken || isLoading"
-                            @click="open"
+                            :class="{ 'is-disabled': !pickDate || isDateTaken || isLoading || isValidating }"
+                            :disabled="!pickDate || isDateTaken || isLoading || isValidating"
+                            @click="handleReserveClick"
                         >
-                            <span v-if="isLoading">Guardando...</span>
+                            <span v-if="isValidating">Validando...</span>
+                            <span v-else-if="isLoading">Guardando...</span>
                             <span v-else-if="!pickDate">Selecciona una fecha</span>
                             <span v-else-if="isDateTaken">Fecha ocupada</span>
                             <span v-else>Reservar fecha</span>
