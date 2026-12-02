@@ -194,7 +194,6 @@ function updateCalendarAttrs() {
                 },
                 dates: new Date(reservation.reservation_date),
                 description: 'Reservado',
-                popover: true,
             });
         }
 
@@ -206,7 +205,6 @@ function updateCalendarAttrs() {
                     new Date(reservation.reservation_date),
                 ],
                 description: 'Reservas en espera',
-                popover: true,
             });
         }
 
