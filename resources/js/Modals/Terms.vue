@@ -10,6 +10,7 @@ const submitting = ref(false);
 
 const user = usePage().props.auth.user;
 const house = ref(null);
+const payment = ref({ fee: '', mdtpr: 7 });
 
 const props = defineProps({
     selectedDate: Date,
@@ -17,12 +18,23 @@ const props = defineProps({
 
 onMounted(async () => {
     try {
-        const { data } = await axios.get('/api/house');
-        house.value = data;
+        const [houseRes, paymentRes] = await Promise.all([
+            axios.get('/api/house'),
+            axios.get('/api/configs/payment'),
+        ]);
+        house.value = houseRes.data;
+        payment.value = paymentRes.data;
     } catch (error) {
         console.log(error);
     }
 });
+
+const paymentFee = computed(() => {
+    const raw = (payment.value?.fee ?? '').toString().trim();
+    if (!raw) return '$300 MXN';
+    return /^\d+([.,]\d+)?$/.test(raw) ? `$${raw} MXN` : raw;
+});
+const daysToPay = computed(() => payment.value?.mdtpr || 7);
 
 const today = new Date();
 const year = today.getFullYear();
@@ -83,8 +95,8 @@ function handleConfirm() {
                             <i class="bi bi-cash-coin text-base"></i>
                         </span>
                         <p class="leading-relaxed">
-                            <strong class="text-gray-900">Cuota de $300 MXN:</strong>
-                            Deberás realizar el pago dentro de los <strong>7 días naturales</strong> a partir de la fecha de solicitud de reserva.
+                            <strong class="text-gray-900">Cuota de {{ paymentFee }}:</strong>
+                            Deberás realizar el pago dentro de los <strong>{{ daysToPay }} días naturales</strong> a partir de la fecha de solicitud de reserva.
                             <em class="text-gray-600">De no cubrirse en ese plazo, la solicitud se cancelará.</em>
                         </p>
                     </li>
@@ -182,8 +194,8 @@ function handleConfirm() {
                             </li>
                             <li>
                                 <strong>Pago:</strong> <em>"El Residente"</em> deberá aportar una cuota al <em>"Comité de Vecinos"</em> por la
-                                reservación del Salón por un monto de <strong>$300 pesos (M/N)</strong>, la cual deberá cubrirse dentro de los
-                                <strong>7 días naturales posteriores a la fecha de solicitud</strong>. Dicha aportación se destinará al mantenimiento
+                                reservación del Salón por un monto de <strong>{{ paymentFee }}</strong>, la cual deberá cubrirse dentro de los
+                                <strong>{{ daysToPay }} días naturales posteriores a la fecha de solicitud</strong>. Dicha aportación se destinará al mantenimiento
                                 directo del Salón y a cubrir gastos de servicios como agua y luz.
                             </li>
                             <li>
