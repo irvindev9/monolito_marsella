@@ -57,7 +57,7 @@ async function joinWaitlist() {
         const msg = Array.isArray(error.response?.data)
             ? error.response.data[0]
             : (error.response?.data?.message || 'Error al registrarse en la lista de espera');
-        toast.error(`Error: ${msg}`);
+        toast.error(msg);
     } finally {
         isLoading.value = false;
     }
@@ -76,7 +76,7 @@ async function handleReserveClick() {
         const msg = Array.isArray(error.response?.data)
             ? error.response.data[0]
             : (error.response?.data?.message || 'No se puede reservar esta fecha');
-        toast.error(`Error: ${msg}`);
+        toast.error(msg);
     } finally {
         isValidating.value = false;
     }
@@ -95,7 +95,7 @@ async function reserveDate() {
         isLoading.value = false;
     } catch (error) {
         console.error(error.response.data);
-        toast.error(`Error: ${error.response.data[0]}`)
+        toast.error(error.response?.data?.[0] || 'No se pudo completar la reservación');
         isLoading.value = false;
     }
 };

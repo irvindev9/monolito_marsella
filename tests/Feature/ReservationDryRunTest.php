@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Config;
 use App\Models\House;
 use App\Models\Reservation;
 use App\Models\Street;
@@ -69,5 +70,32 @@ class ReservationDryRunTest extends TestCase
             ->assertJsonFragment(['No se puede reservar para fechas anteriores a hoy']);
 
         $this->assertDatabaseCount('reservations', 0);
+    }
+
+    public function test_season_limit_message_formats_period_name_clearly(): void
+    {
+        $street = Street::first() ?? Street::create(['name' => 'Marsella']);
+        $house = House::create(['street_id' => $street->id, 'house_number' => '303']);
+        $resident = User::factory()->create(['role_id' => 2, 'house_id' => $house->id]);
+
+        Config::where('slug', 'sd')->update(['setting' => '12']);
+        Config::where('slug', 'ttps')->update(['setting' => '1']);
+
+        Reservation::create([
+            'house_id' => $house->id,
+            'user_id' => $resident->id,
+            'reservation_date' => date('Y-m-d 12:00:00'),
+            'is_approved' => 1,
+        ]);
+
+        $this->actingAs($resident)
+            ->postJson('/api/reservations', [
+                'reservation_date' => now()->addDays(2)->format('Y-m-d'),
+                'dry_run' => true,
+            ])
+            ->assertStatus(422)
+            ->assertJsonFragment([
+                'Ya alcanzaste el límite de reservaciones permitidas para este año (' . date('Y') . ')',
+            ]);
     }
 }

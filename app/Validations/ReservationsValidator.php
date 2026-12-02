@@ -75,7 +75,7 @@ class ReservationsValidator
         $activeReservations = $this->getApprovedReservationsByMonth();
 
         if ($activeReservations->count() >= $this->terraceTimesPerSeason) {
-            $this->errors[] = 'No se puede reservar más veces la terraza en esta temporada (' . $this->firstDate . ' - ' . $this->secondDate . ')';
+            $this->errors[] = 'Ya alcanzaste el límite de reservaciones permitidas para ' . $this->periodDescription($firstMonthOfSeason, $lastMonthOfSeason);
         }
 
         $pendingReservations = $this->getPendingsReservationsByMonth();
@@ -85,7 +85,7 @@ class ReservationsValidator
         }
 
         if (!$this->IsRegisterOpen) {
-            $this->errors[] = 'El registro de la terraza está cerrado';
+            $this->errors[] = 'El registro del salón está cerrado';
         }
 
         if (date('Y', strtotime($this->dateToReserve)) != date('Y')) {
@@ -258,6 +258,31 @@ class ReservationsValidator
     private function isInRange()
     {
         return date('Y-m-d', strtotime($this->dateToReserve)) >= date('Y-m-d', strtotime($this->firstDate)) && date('Y-m-d', strtotime($this->dateToReserve)) <= date('Y-m-d', strtotime($this->secondDate));
+    }
+
+    private function periodDescription(int $firstMonth, int $lastMonth): string
+    {
+        $duration = (int) $this->seasonDuration;
+        $labels = [
+            1 => 'este mes',
+            2 => 'este bimestre',
+            3 => 'este trimestre',
+            4 => 'este cuatrimestre',
+            6 => 'este semestre',
+            12 => 'este año',
+        ];
+
+        $periodName = $labels[$duration] ?? 'este periodo';
+
+        if ($duration === 12) {
+            return $periodName . ' (' . date('Y') . ')';
+        }
+
+        $months = $firstMonth === $lastMonth
+            ? $this->getMonthName($firstMonth)
+            : $this->getMonthName($firstMonth) . ' - ' . $this->getMonthName($lastMonth);
+
+        return $periodName . ' (' . $months . ')';
     }
 
     private function getMonthName($month)
