@@ -1,10 +1,12 @@
 <script setup>
+import { computed, ref } from 'vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import DangerButton from '@/Components/DangerButton.vue';
 import { useAdminStore } from '@/Stores/adminStore';
 import { toast } from 'vue3-toastify';
 
 const store = useAdminStore();
+const search = ref('');
 
 const props = defineProps({
     users: {
@@ -14,6 +16,17 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['close', 'refresh']);
+
+const filteredUsers = computed(() => {
+    const q = search.value.trim().toLowerCase();
+    if (!q) return props.users;
+
+    return props.users.filter((user) => {
+        const address = user.house ? `${user.house.street?.name ?? ''} ${user.house.house_number ?? ''}` : '';
+        return [user.name, user.email, address, user.phone]
+            .some((field) => field?.toLowerCase().includes(q));
+    });
+});
 
 function editUser(id) {
     emit('close', id);
@@ -32,6 +45,16 @@ async function deleteUser(id) {
 </script>
 
 <template>
+    <div class="flex items-center gap-2 my-2">
+        <label for="user-search" class="font-bold text-sm">Buscar:</label>
+        <input
+            id="user-search"
+            v-model="search"
+            type="search"
+            class="border rounded px-3 py-1.5 text-sm w-full sm:w-72"
+            placeholder="Nombre, email o domicilio..."
+        />
+    </div>
     <table class="table-fixed border table-records table-responsive-cards">
         <thead>
             <tr>
@@ -42,7 +65,7 @@ async function deleteUser(id) {
             </tr>
         </thead>
         <tbody>
-            <tr v-for="user in users" :key="user.id">
+            <tr v-for="user in filteredUsers" :key="user.id">
                 <td class="border px-4 py-2" data-label="Nombre">
                     {{ user.name }}
                     <span v-if="user.is_primary" class="inline-flex items-center gap-1 text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full ml-1" title="Usuario principal">
@@ -69,6 +92,11 @@ async function deleteUser(id) {
                         <i class="bi bi-trash"></i>
                         Borrar
                     </DangerButton>
+                </td>
+            </tr>
+            <tr v-if="filteredUsers.length === 0">
+                <td colspan="4" class="border px-4 py-4 text-center text-gray-500">
+                    No se encontraron usuarios
                 </td>
             </tr>
         </tbody>
