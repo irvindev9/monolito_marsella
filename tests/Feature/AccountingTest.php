@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\VerifyCsrfToken;
 use App\Models\AccountingCategory;
 use App\Models\AccountingStatement;
 use App\Models\User;
@@ -348,5 +349,40 @@ class AccountingTest extends TestCase
                     'final_balance' => 61497.67,
                 ],
             ]);
+    }
+
+    public function test_csrf_allows_mcp_endpoints_and_valid_bearer_tokens_only(): void
+    {
+        $this->app->instance(
+            VerifyCsrfToken::class,
+            new class($this->app, $this->app['encrypter']) extends VerifyCsrfToken {
+                protected function runningUnitTests()
+                {
+                    return false;
+                }
+            }
+        );
+
+        $startRes = $this->postJson('/api/mcp/auth/start')->assertOk();
+        $deviceCode = $startRes->json('device_code');
+
+        $this->postJson('/api/mcp/auth/poll', ['device_code' => $deviceCode])
+            ->assertOk()
+            ->assertJson(['status' => 'pending']);
+
+        $admin = User::factory()->create(['role_id' => 1]);
+        $token = $admin->createToken('marsella-accounting-mcp', ['accounting:mcp'])->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/accounting/categories', ['name' => 'Vigilancia'])
+            ->assertStatus(201);
+
+        $this->withHeader('Authorization', 'Bearer invalid-token')
+            ->postJson('/api/accounting/categories', ['name' => 'Otro'])
+            ->assertStatus(419);
+
+        $this->actingAs($admin)
+            ->postJson('/api/accounting/categories', ['name' => 'Otro'])
+            ->assertStatus(419);
     }
 }
