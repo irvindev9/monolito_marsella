@@ -22,7 +22,7 @@ Agrega esta entrada en `~/.gemini/config/mcp_config.json` (Antigravity) o en `cl
       "command": "node",
       "args": ["/RUTA/COMPLETA/a/mcp/marsella-accounting/index.js"],
       "env": {
-        "MARSELLA_API_URL": "https://tu-dominio.com"
+        "MARSELLA_API_URL": "https://versallesmarsella.com"
       }
     }
   }

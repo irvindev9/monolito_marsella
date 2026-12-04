@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const AUTH_FILE = path.join(__dirname, '.auth.json');
-const API_URL = (process.env.MARSELLA_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+const API_URL = (process.env.MARSELLA_API_URL || 'https://versallesmarsella.com').replace(/\/+$/, '');
 
 function readAuth() {
   try {
