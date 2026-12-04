@@ -12,6 +12,8 @@ use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\CleaningReportController;
 use App\Http\Controllers\CleaningCriteriaController;
+use App\Http\Controllers\AccountingController;
+use App\Http\Controllers\McpAuthController;
 
 /*
 |--------------------------------------------------------------------------
@@ -27,6 +29,9 @@ use App\Http\Controllers\CleaningCriteriaController;
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
+
+Route::post('/mcp/auth/start', [McpAuthController::class, 'start'])->middleware('throttle:10,1');
+Route::post('/mcp/auth/poll', [McpAuthController::class, 'poll'])->middleware('throttle:30,1');
 
 Route::middleware(['auth:sanctum', 'verified'])->group(function () {
     Route::get('/reservations', [ReservationController::class, 'index'])->name('reservations.index');
@@ -48,6 +53,8 @@ Route::middleware(['auth:sanctum', 'verified'])->group(function () {
 
     Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
     Route::post('/push-subscriptions/unsubscribe', [PushSubscriptionController::class, 'destroy'])->name('push-subscriptions.destroy');
+
+    Route::get('/accounting/public', [AccountingController::class, 'publicIndex'])->name('accounting.public');
 });
 
 Route::middleware(['auth:sanctum', 'verified', 'admin:sanctum'])->group(function () {
@@ -97,4 +104,19 @@ Route::middleware(['auth:sanctum', 'verified', 'admin:sanctum'])->group(function
     Route::post('/cleaning-criteria', [CleaningCriteriaController::class, 'store'])->name('cleaning-criteria.store');
     Route::put('/cleaning-criteria/{id}', [CleaningCriteriaController::class, 'update'])->name('cleaning-criteria.update');
     Route::delete('/cleaning-criteria/{id}', [CleaningCriteriaController::class, 'destroy'])->name('cleaning-criteria.destroy');
+
+    Route::post('/mcp/auth/approve', [McpAuthController::class, 'approve'])->name('mcp.auth.approve');
+    Route::get('/mcp/auth/me', [McpAuthController::class, 'me'])->name('mcp.auth.me');
+
+    Route::get('/accounting/drafts-count', [AccountingController::class, 'draftsCount'])->name('accounting.draftsCount');
+    Route::get('/accounting/categories', [AccountingController::class, 'categories'])->name('accounting.categories.index');
+    Route::post('/accounting/categories', [AccountingController::class, 'storeCategory'])->name('accounting.categories.store');
+    Route::get('/accounting/statements', [AccountingController::class, 'statements'])->name('accounting.statements.index');
+    Route::post('/accounting/statements', [AccountingController::class, 'storeStatement'])->name('accounting.statements.store');
+    Route::post('/accounting/statements/import', [AccountingController::class, 'importDraft'])->name('accounting.statements.import');
+    Route::get('/accounting/statements/{period}', [AccountingController::class, 'showStatement'])->where('period', '\d{4}-\d{2}')->name('accounting.statements.show');
+    Route::put('/accounting/statements/{id}', [AccountingController::class, 'updateStatement'])->whereNumber('id')->name('accounting.statements.update');
+    Route::post('/accounting/statements/{statementId}/movements', [AccountingController::class, 'storeMovement'])->whereNumber('statementId')->name('accounting.movements.store');
+    Route::put('/accounting/movements/{id}', [AccountingController::class, 'updateMovement'])->whereNumber('id')->name('accounting.movements.update');
+    Route::delete('/accounting/movements/{id}', [AccountingController::class, 'destroyMovement'])->whereNumber('id')->name('accounting.movements.destroy');
 });

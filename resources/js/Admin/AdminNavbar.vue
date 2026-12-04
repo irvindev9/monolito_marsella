@@ -4,6 +4,7 @@ import { ref, onMounted } from 'vue';
 
 const store = useAdminStore();
 const reservationsPendings = ref(0);
+const accountingDrafts = ref(0);
 
 async function getReservationsPendings() {
     const { data } = await axios.get('/api/reservations/approval-requests/count')
@@ -11,8 +12,17 @@ async function getReservationsPendings() {
     reservationsPendings.value = data;
 }
 
+async function getAccountingDrafts() {
+    const { data } = await axios.get('/api/accounting/drafts-count')
+
+    accountingDrafts.value = data;
+}
+
 onMounted(async () => {
-    await getReservationsPendings();
+    await Promise.all([
+        getReservationsPendings(),
+        getAccountingDrafts(),
+    ]);
 });
 
 </script>
@@ -81,6 +91,15 @@ onMounted(async () => {
             <li class="list-item" @click="store.setActiveTab('paymentData')">
                 <a href="#">
                     <i class="bi bi-bank"></i> Datos de pago
+                </a>
+            </li>
+            <li class="list-item" @click="store.setActiveTab('accounting')">
+                <a href="#" class="relative">
+                    <i class="bi bi-calculator"></i> Contabilidad
+                    <span v-if="accountingDrafts > 0"
+                        class="animate-ping absolute inline-flex top-1 h-3 w-3 rounded-full bg-amber-400 opacity-75"></span>
+                    <span v-if="accountingDrafts > 0"
+                        class="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
                 </a>
             </li>
         </ul>

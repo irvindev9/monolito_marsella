@@ -33,6 +33,9 @@ onMounted(async () => {
     if (props.editUser.house_id) {
         setAddress(props.editUser.house_id);
     }
+    if (!props.editUser.resident_type) {
+        props.editUser.resident_type = 'inquilino';
+    }
 });
 
 const filterAddress = computed(() => {
@@ -56,19 +59,25 @@ function validateAddress() {
 }
 
 async function saveAddress() {
-    if (selectAddress.value === 0) {
-        toast.error('Debes seleccionar una dirección');
+    if (address.value.trim() !== '' && selectAddress.value === 0) {
+        toast.error('Debes seleccionar una dirección válida');
         return;
     }
 
-    await axios.put(`/api/users/${props.editUser.id}`, {
-        house_id: selectAddress.value,
+    const payload = {
         phone: props.editUser.phone,
         password: props.editUser.password,
         is_primary: props.editUser.is_primary ?? false,
-    });
+        resident_type: props.editUser.resident_type || 'inquilino',
+    };
 
-    toast.success('Domicilio asignado');
+    if (selectAddress.value > 0) {
+        payload.house_id = selectAddress.value;
+    }
+
+    await axios.put(`/api/users/${props.editUser.id}`, payload);
+
+    toast.success('Usuario actualizado');
 
     emit('close');
 }
@@ -134,11 +143,18 @@ async function saveAddress() {
                 </div>
             </div>
         </div>
-        <div class="flex items-center px-1 my-3">
+        <div class="flex flex-wrap items-center gap-6 px-1 my-3">
             <label class="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" v-model="editUser.is_primary" class="w-4 h-4" />
                 <span class="font-bold">Usuario principal del domicilio</span>
             </label>
+            <div class="flex items-center gap-2">
+                <label class="font-bold">Rol secundario (Contabilidad):</label>
+                <select v-model="editUser.resident_type" class="border rounded px-3 py-1.5 text-sm">
+                    <option value="inquilino">Inquilino</option>
+                    <option value="residente">Residente</option>
+                </select>
+            </div>
         </div>
         <div class="flex flex-row-reverse">
             <PrimaryButton class="mt-1" @click="saveAddress">

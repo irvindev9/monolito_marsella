@@ -54,7 +54,11 @@ class UserController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $user = User::find($id);
+        $request->validate([
+            'resident_type' => 'sometimes|in:inquilino,residente',
+        ]);
+
+        $user = User::findOrFail($id);
 
         if ($request->has('house_id')) {
             $user->house_id = $request->house_id;
@@ -76,6 +80,10 @@ class UserController extends Controller
                     ->update(['is_primary' => false]);
             }
             $user->is_primary = $request->is_primary;
+        }
+
+        if ($request->has('resident_type')) {
+            $user->resident_type = $request->resident_type;
         }
 
         $user->save();

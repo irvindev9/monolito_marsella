@@ -18,3 +18,5 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+/mcp/marsella-accounting/node_modules
+/mcp/marsella-accounting/.auth.json

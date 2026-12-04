@@ -3,6 +3,7 @@
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReservationController;
 use Illuminate\Foundation\Application;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -36,6 +37,10 @@ Route::get('/directorio', function () {
     return Inertia::render('Directory');
 })->middleware(['auth', 'verified'])->name('directory');
 
+Route::get('/contabilidad', function () {
+    return Inertia::render('Accounting');
+})->middleware(['auth', 'verified'])->name('accounting');
+
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -45,5 +50,11 @@ Route::middleware('auth')->group(function () {
 Route::get('/admin', function () {
     return Inertia::render('Admin');
 })->middleware(['auth', 'verified', 'admin'])->name('admin');
+
+Route::get('/admin/mcp-authorize', function (Request $request) {
+    return Inertia::render('AdminMcpAuthorize', [
+        'code' => (string) $request->query('code', ''),
+    ]);
+})->middleware(['auth', 'verified', 'admin'])->name('admin.mcp.authorize');
 
 require __DIR__.'/auth.php';

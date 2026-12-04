@@ -26,6 +26,7 @@ class User extends Authenticatable implements MustVerifyEmail, WebAuthnAuthentic
         'password',
         'phone',
         'is_primary',
+        'resident_type',
         'passkey_prompted_at',
     ];
 

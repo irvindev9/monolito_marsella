@@ -26,6 +26,7 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'passkey_prompted_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
+            'resident_type' => 'inquilino',
             'remember_token' => Str::random(10),
         ];
     }

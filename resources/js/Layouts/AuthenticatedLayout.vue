@@ -167,6 +167,12 @@ const togglePush = async () => {
                                     Directorio
                                 </NavLink>
                             </div>
+
+                            <div class="hidden space-x-8 sm:-my-px sm:ml-10 sm:flex">
+                                <NavLink :href="route('accounting')" :active="route().current('accounting')">
+                                    Contabilidad
+                                </NavLink>
+                            </div>
                         </div>
 
                         <div class="hidden sm:flex sm:items-center sm:ml-6">
@@ -259,6 +265,10 @@ const togglePush = async () => {
 
                         <ResponsiveNavLink :href="route('directory')" :active="route().current('directory')">
                             Directorio
+                        </ResponsiveNavLink>
+
+                        <ResponsiveNavLink :href="route('accounting')" :active="route().current('accounting')">
+                            Contabilidad
                         </ResponsiveNavLink>
                     </div>
 

@@ -1,0 +1,352 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AccountingCategory;
+use App\Models\AccountingStatement;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AccountingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_inquilino_cannot_access_accounting_data_even_if_admin(): void
+    {
+        $admin = User::factory()->create(['role_id' => 1]);
+        $this->assertEquals('inquilino', $admin->resident_type);
+
+        $category = AccountingCategory::first();
+        $statement = AccountingStatement::create([
+            'period' => '2026-11',
+            'initial_balance' => 1000,
+            'status' => 'published',
+        ]);
+        $statement->movements()->create([
+            'accounting_category_id' => $category->id,
+            'movement_date' => '2026-11-05',
+            'type' => 'expense',
+            'original_concept' => 'RAW BANK REF',
+            'normalized_concept' => 'Gasto secreto',
+            'amount' => 250,
+            'is_unlocked' => true,
+        ]);
+        $statement->recalculateTotals();
+
+        $response = $this->actingAs($admin)->getJson('/api/accounting/public');
+
+        $response->assertOk()
+            ->assertJson([
+                'authorized' => false,
+                'resident_type' => 'inquilino',
+            ])
+            ->assertJsonMissingPath('account_balance')
+            ->assertJsonMissingPath('statement');
+    }
+
+    public function test_admin_can_update_user_resident_type(): void
+    {
+        $admin = User::factory()->create(['role_id' => 1]);
+        $user = User::factory()->create(['role_id' => 2, 'resident_type' => 'inquilino']);
+
+        $this->actingAs($admin)
+            ->putJson("/api/users/{$user->id}", ['resident_type' => 'residente'])
+            ->assertOk();
+
+        $this->assertEquals('residente', $user->fresh()->resident_type);
+    }
+
+    public function test_resident_only_sees_published_statements_and_unlocked_normalized_concepts(): void
+    {
+        $resident = User::factory()->create(['role_id' => 2, 'resident_type' => 'residente']);
+        $category = AccountingCategory::where('name', 'Mantenimiento')->firstOrFail();
+
+        $published = AccountingStatement::create([
+            'period' => '2026-10',
+            'initial_balance' => 50000,
+            'status' => 'published',
+        ]);
+        $locked = $published->movements()->create([
+            'accounting_category_id' => $category->id,
+            'movement_date' => '2026-10-03',
+            'type' => 'expense',
+            'original_concept' => 'BNET 1507276511 PRIVADO',
+            'normalized_concept' => 'Reparación oculta',
+            'amount' => 3000,
+            'is_unlocked' => false,
+        ]);
+        $unlocked = $published->movements()->create([
+            'accounting_category_id' => $category->id,
+            'movement_date' => '2026-10-15',
+            'type' => 'expense',
+            'original_concept' => 'T17 SPEI BANCOPPEL JARDINERIA',
+            'normalized_concept' => 'Jardinería octubre',
+            'amount' => 9000,
+            'is_unlocked' => true,
+        ]);
+        $published->recalculateTotals();
+
+        $draft = AccountingStatement::create([
+            'period' => '2026-11',
+            'initial_balance' => 38000,
+            'status' => 'draft',
+        ]);
+        $draft->movements()->create([
+            'accounting_category_id' => $category->id,
+            'movement_date' => '2026-11-02',
+            'type' => 'income',
+            'original_concept' => 'DRAFT',
+            'normalized_concept' => 'Borrador',
+            'amount' => 500,
+            'is_unlocked' => true,
+        ]);
+        $draft->recalculateTotals();
+
+        $response = $this->actingAs($resident)->getJson('/api/accounting/public');
+
+        $response->assertOk()
+            ->assertJson([
+                'authorized' => true,
+                'account_balance' => 38000.0,
+                'latest_period' => '2026-10',
+                'available_periods' => ['2026-10'],
+                'statement' => [
+                    'period' => '2026-10',
+                    'final_balance' => 38000.0,
+                ],
+            ]);
+
+        $movements = $response->json('statement.movements');
+        $this->assertCount(2, $movements);
+
+        $first = collect($movements)->firstWhere('id', $locked->id);
+        $second = collect($movements)->firstWhere('id', $unlocked->id);
+
+        $this->assertNull($first['concept']);
+        $this->assertFalse($first['is_unlocked']);
+        $this->assertArrayNotHasKey('original_concept', $first);
+
+        $this->assertEquals('Jardinería octubre', $second['concept']);
+        $this->assertTrue($second['is_unlocked']);
+        $this->assertArrayNotHasKey('original_concept', $second);
+
+        $body = $response->getContent();
+        $this->assertStringNotContainsString('Reparación oculta', $body);
+        $this->assertStringNotContainsString('BNET 1507276511 PRIVADO', $body);
+        $this->assertStringNotContainsString('T17 SPEI BANCOPPEL JARDINERIA', $body);
+        $this->assertStringNotContainsString('2026-11', $body);
+    }
+
+    public function test_import_and_dynamic_recalculation_across_draft_and_published(): void
+    {
+        $admin = User::factory()->create(['role_id' => 1]);
+
+        $importResponse = $this->actingAs($admin)->postJson('/api/accounting/statements/import', [
+            'period' => '2026-11',
+            'initial_balance' => 70565.60,
+            'movements' => [
+                [
+                    'movement_date' => '2026-11-09',
+                    'type' => 'income',
+                    'category_name' => 'BeResident',
+                    'original_concept' => 'T20 SPEI RECIBIDO BANREGIO AUTORIDAD EN PROYECTOS',
+                    'normalized_concept' => 'Retiro BeResident',
+                    'amount' => 23000.00,
+                ],
+                [
+                    'movement_date' => '2026-11-02',
+                    'type' => 'income',
+                    'category_name' => 'Terraza',
+                    'original_concept' => 'N06 PAGO CUENTA DE TERCERO',
+                    'normalized_concept' => 'Abono terraza',
+                    'amount' => 3600.00,
+                ],
+                [
+                    'movement_date' => '2026-11-04',
+                    'type' => 'expense',
+                    'category_name' => 'Servicios',
+                    'original_concept' => 'A15 CFEDC04J3B1223',
+                    'normalized_concept' => 'Pago CFE',
+                    'amount' => 6057.00,
+                ],
+                [
+                    'movement_date' => '2026-11-28',
+                    'type' => 'expense',
+                    'category_name' => 'Mantenimiento',
+                    'original_concept' => 'VARIOS MANTENIMIENTO',
+                    'normalized_concept' => 'Mantenimiento y jardinería',
+                    'amount' => 28080.77,
+                ],
+                [
+                    'movement_date' => '2026-11-30',
+                    'type' => 'expense',
+                    'category_name' => 'Decoración',
+                    'original_concept' => 'T17 SPEI LUCES',
+                    'normalized_concept' => 'Luces en terraza y pórtico',
+                    'amount' => 1500.00,
+                ],
+                [
+                    'movement_date' => '2026-11-06',
+                    'type' => 'expense',
+                    'category_name' => 'Comisiones bancarias',
+                    'original_concept' => 'S39/S40 SERV BANCA INTERNET + IVA',
+                    'normalized_concept' => 'Comisión banca por internet e IVA',
+                    'amount' => 30.16,
+                ],
+            ],
+        ]);
+
+        $importResponse->assertStatus(201)
+            ->assertJson([
+                'statement' => [
+                    'period' => '2026-11',
+                    'status' => 'draft',
+                    'initial_balance' => 70565.60,
+                    'total_income' => 26600.00,
+                    'total_expense' => 35667.93,
+                    'final_balance' => 61497.67,
+                ],
+            ]);
+
+        $statementId = $importResponse->json('statement.id');
+
+        // Publish statement
+        $this->actingAs($admin)
+            ->putJson("/api/accounting/statements/{$statementId}", ['status' => 'published'])
+            ->assertOk()
+            ->assertJson(['status' => 'published', 'approved_by' => $admin->id]);
+
+        // Add movement while published -> totals recalculate dynamically
+        $catId = AccountingCategory::where('name', 'Mantenimiento')->firstOrFail()->id;
+        $addMove = $this->actingAs($admin)
+            ->postJson("/api/accounting/statements/{$statementId}/movements", [
+                'movement_date' => '2026-11-29',
+                'type' => 'expense',
+                'accounting_category_id' => $catId,
+                'normalized_concept' => 'Ajuste extra',
+                'amount' => 100.00,
+            ]);
+
+        $addMove->assertStatus(201)
+            ->assertJson([
+                'statement' => [
+                    'total_expense' => 35767.93,
+                    'final_balance' => 61397.67,
+                ],
+            ]);
+
+        $movementId = $addMove->json('movement.id');
+
+        // Edit movement amount while published
+        $this->actingAs($admin)
+            ->putJson("/api/accounting/movements/{$movementId}", ['amount' => 200.00])
+            ->assertOk()
+            ->assertJson([
+                'statement' => [
+                    'total_expense' => 35867.93,
+                    'final_balance' => 61297.67,
+                ],
+            ]);
+
+        // Delete movement while published
+        $this->actingAs($admin)
+            ->deleteJson("/api/accounting/movements/{$movementId}")
+            ->assertOk()
+            ->assertJson([
+                'statement' => [
+                    'total_expense' => 35667.93,
+                    'final_balance' => 61497.67,
+                ],
+            ]);
+
+        // Update initial balance -> final balance recalculates
+        $this->actingAs($admin)
+            ->putJson("/api/accounting/statements/{$statementId}", ['initial_balance' => 71000.00])
+            ->assertOk()
+            ->assertJson([
+                'initial_balance' => 71000.00,
+                'final_balance' => 61932.07,
+            ]);
+    }
+
+    public function test_admin_can_create_category_and_duplicates_are_rejected(): void
+    {
+        $admin = User::factory()->create(['role_id' => 1]);
+
+        $this->actingAs($admin)
+            ->postJson('/api/accounting/categories', ['name' => 'Seguridad'])
+            ->assertStatus(201)
+            ->assertJson(['name' => 'Seguridad']);
+
+        $this->actingAs($admin)
+            ->postJson('/api/accounting/categories', ['name' => 'seguridad'])
+            ->assertStatus(422);
+    }
+
+    public function test_mcp_browser_auth_flow_end_to_end(): void
+    {
+        $nonAdmin = User::factory()->create(['role_id' => 2]);
+        $admin = User::factory()->create(['role_id' => 1]);
+
+        $startRes = $this->postJson('/api/mcp/auth/start')->assertOk();
+        $deviceCode = $startRes->json('device_code');
+        $userCode = $startRes->json('user_code');
+
+        // Non-admin cannot approve
+        $this->actingAs($nonAdmin)
+            ->postJson('/api/mcp/auth/approve', ['code' => $userCode])
+            ->assertStatus(403);
+
+        // Pending poll before admin approval
+        $this->postJson('/api/mcp/auth/poll', ['device_code' => $deviceCode])
+            ->assertOk()
+            ->assertJson(['status' => 'pending']);
+
+        // Admin approves
+        $this->actingAs($admin)
+            ->postJson('/api/mcp/auth/approve', ['code' => $userCode])
+            ->assertOk();
+
+        // Poll retrieves token once
+        $pollRes = $this->postJson('/api/mcp/auth/poll', ['device_code' => $deviceCode])
+            ->assertOk()
+            ->assertJson(['status' => 'approved']);
+
+        $token = $pollRes->json('token');
+        $this->assertNotEmpty($token);
+
+        // Second poll fails (one-time pickup)
+        $this->postJson('/api/mcp/auth/poll', ['device_code' => $deviceCode])
+            ->assertStatus(404);
+
+        // Reset auth session so Bearer token is verified independently
+        $this->app['auth']->forgetGuards();
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/mcp/auth/me')
+            ->assertOk()
+            ->assertJson([
+                'authenticated' => true,
+                'user' => [
+                    'id' => $admin->id,
+                    'role_id' => 1,
+                ],
+            ]);
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/accounting/statements/import', [
+                'period' => '2026-12',
+                'initial_balance' => 61497.67,
+                'movements' => [],
+            ])
+            ->assertStatus(201)
+            ->assertJson([
+                'statement' => [
+                    'period' => '2026-12',
+                    'status' => 'draft',
+                    'final_balance' => 61497.67,
+                ],
+            ]);
+    }
+}

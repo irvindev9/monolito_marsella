@@ -14,6 +14,7 @@ import Directory from '@/Admin/Directory.vue';
 import Access from '@/Admin/Access.vue';
 import CleaningCriteria from '@/Admin/CleaningCriteria.vue';
 import PaymentData from '@/Admin/PaymentData.vue';
+import Accounting from '@/Admin/Accounting.vue';
 import { Head } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { useAdminStore } from '@/Stores/adminStore';
@@ -56,7 +57,7 @@ watch(() => store.activeTab, () => {
                 <AdminNavbar />
             </div>
 
-            <div id="body" class="w-full sm:w-3/5 px-4 sm:mx-auto mt-3 bg-white rounded">
+            <div id="body" class="w-full px-4 sm:mx-auto mt-3 bg-white rounded" :class="activeTab === 'accounting' ? 'sm:w-4/5' : 'sm:w-3/5'">
                 <Users v-if="activeTab === 'users'" />
 
                 <Addresses v-if="activeTab === 'address'" />
@@ -82,6 +83,8 @@ watch(() => store.activeTab, () => {
                 <CleaningCriteria v-if="activeTab === 'cleaningCriteria'" />
 
                 <PaymentData v-if="activeTab === 'paymentData'" />
+
+                <Accounting v-if="activeTab === 'accounting'" />
             </div>
         </div>
         <LoadingScreen :show="isLoading" />
