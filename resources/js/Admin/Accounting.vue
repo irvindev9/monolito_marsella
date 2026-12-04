@@ -279,7 +279,7 @@ async function deleteMovement(m) {
                     v-if="statements.length > 0"
                     :value="selectedPeriod"
                     @change="selectPeriod($event.target.value)"
-                    class="border border-gray-300 rounded px-3 py-1.5 text-sm font-medium bg-white"
+                    class="border border-gray-300 rounded pl-3 pr-9 py-1.5 text-sm font-medium bg-white"
                 >
                     <option v-for="s in statements" :key="s.id" :value="s.period">
                         {{ formatPeriod(s.period) }} ({{ s.status === 'published' ? 'Publicado' : 'Preliminar' }})
@@ -566,11 +566,11 @@ async function deleteMovement(m) {
                         placeholder="Buscar concepto o referencia..."
                         class="border rounded px-3 py-1.5 text-sm w-56"
                     />
-                    <select v-model="filterCategory" class="border rounded px-2.5 py-1.5 text-sm bg-white">
+                    <select v-model="filterCategory" class="border rounded pl-2.5 pr-8 py-1.5 text-sm bg-white">
                         <option value="">Todos los tipos</option>
                         <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
                     </select>
-                    <select v-model="filterDirection" class="border rounded px-2.5 py-1.5 text-sm bg-white">
+                    <select v-model="filterDirection" class="border rounded pl-2.5 pr-8 py-1.5 text-sm bg-white">
                         <option value="all">Ingresos y egresos</option>
                         <option value="income">Solo ingresos</option>
                         <option value="expense">Solo egresos</option>
@@ -595,14 +595,14 @@ async function deleteMovement(m) {
                     </div>
                     <div>
                         <label class="block text-xs font-semibold mb-1">Dirección</label>
-                        <select v-model="movementForm.type" class="w-full border rounded px-2.5 py-1.5 text-sm bg-white">
+                        <select v-model="movementForm.type" class="w-full border rounded pl-2.5 pr-8 py-1.5 text-sm bg-white">
                             <option value="expense">Egreso</option>
                             <option value="income">Ingreso</option>
                         </select>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold mb-1">Tipo</label>
-                        <select v-model="movementForm.accounting_category_id" class="w-full border rounded px-2.5 py-1.5 text-sm bg-white">
+                        <select v-model="movementForm.accounting_category_id" class="w-full border rounded pl-2.5 pr-8 py-1.5 text-sm bg-white">
                             <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
                         </select>
                     </div>

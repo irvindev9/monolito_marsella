@@ -103,7 +103,7 @@ onMounted(() => {
                             id="period-filter"
                             v-model="selectedPeriod"
                             @change="fetchAccounting(selectedPeriod)"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-medium text-gray-800 bg-white focus:ring-1 focus:ring-blue-600 outline-none"
+                            class="w-full border border-gray-300 rounded-lg pl-3 pr-9 py-2 text-sm font-medium text-gray-800 bg-white focus:ring-1 focus:ring-blue-600 outline-none"
                         >
                             <option v-for="period in availablePeriods" :key="period" :value="period">
                                 {{ formatPeriod(period) }}

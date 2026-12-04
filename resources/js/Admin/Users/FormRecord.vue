@@ -149,11 +149,28 @@ async function saveAddress() {
                 <span class="font-bold">Usuario principal del domicilio</span>
             </label>
             <div class="flex items-center gap-2">
-                <label class="font-bold">Rol secundario (Contabilidad):</label>
-                <select v-model="editUser.resident_type" class="border rounded px-3 py-1.5 text-sm">
-                    <option value="inquilino">Inquilino</option>
-                    <option value="residente">Residente</option>
-                </select>
+                <label for="resident-type-select" class="font-bold">Rol secundario (Contabilidad):</label>
+                <div class="relative inline-flex items-center">
+                    <span
+                        class="pointer-events-none absolute left-2.5 h-2 w-2 rounded-full"
+                        :class="(editUser.resident_type || 'inquilino') === 'residente' ? 'bg-emerald-500' : 'bg-slate-400'"
+                    ></span>
+                    <select
+                        id="resident-type-select"
+                        v-model="editUser.resident_type"
+                        class="appearance-none bg-none rounded-lg border pl-7 pr-8 py-1.5 text-sm font-semibold cursor-pointer shadow-sm transition-colors focus:outline-none focus:ring-2"
+                        :class="(editUser.resident_type || 'inquilino') === 'residente'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 focus:ring-emerald-500/30 focus:border-emerald-400'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 focus:ring-slate-400/30 focus:border-slate-300'"
+                    >
+                        <option value="inquilino" class="bg-white text-slate-800 font-medium">Inquilino</option>
+                        <option value="residente" class="bg-white text-slate-800 font-medium">Residente</option>
+                    </select>
+                    <i
+                        class="bi bi-chevron-down pointer-events-none absolute right-2.5 text-xs"
+                        :class="(editUser.resident_type || 'inquilino') === 'residente' ? 'text-emerald-700' : 'text-slate-500'"
+                    ></i>
+                </div>
             </div>
         </div>
         <div class="flex flex-row-reverse">

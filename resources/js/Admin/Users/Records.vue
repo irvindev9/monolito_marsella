@@ -72,11 +72,11 @@ async function deleteUser(id) {
     <table class="table-fixed border table-records table-responsive-cards">
         <thead>
             <tr>
-                <th class="px-4 py-2">Nombre</th>
-                <th class="px-4 py-2">Email</th>
-                <th class="px-4 py-2">Domicilio</th>
-                <th class="px-4 py-2">Rol secundario</th>
-                <th class="px-4 py-2">Acciones</th>
+                <th class="px-4 py-2.5 md:w-[22%]">Nombre</th>
+                <th class="px-4 py-2.5 md:w-[28%]">Email</th>
+                <th class="px-4 py-2.5 md:w-[19%]">Domicilio</th>
+                <th class="px-4 py-2.5 md:w-[15%] md:text-center">Rol secundario</th>
+                <th class="px-4 py-2.5 md:w-[16%] md:text-center">Acciones</th>
             </tr>
         </thead>
         <tbody>
@@ -87,7 +87,7 @@ async function deleteUser(id) {
                         <i class="bi bi-star-fill"></i> Principal
                     </span>
                 </td>
-                <td class="border px-4 py-2" data-label="Email">{{ user.email }}</td>
+                <td class="border px-4 py-2 break-all" data-label="Email">{{ user.email }}</td>
                 <td class="border px-4 py-2" data-label="Domicilio">
                     <button
                         v-if="user.house"
@@ -98,18 +98,29 @@ async function deleteUser(id) {
                         {{ `${user.house.street.name} ${user.house.house_number}` }}
                     </button>
                 </td>
-                <td class="border px-4 py-2" data-label="Rol secundario">
-                    <select
-                        :value="user.resident_type || 'inquilino'"
-                        @change="changeResidentType(user, $event.target.value)"
-                        class="border rounded px-2 py-1 text-xs font-medium"
-                        :class="(user.resident_type || 'inquilino') === 'residente'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-gray-50 text-gray-600 border-gray-200'"
-                    >
-                        <option value="inquilino">Inquilino</option>
-                        <option value="residente">Residente</option>
-                    </select>
+                <td class="border px-3 py-2 md:text-center" data-label="Rol secundario">
+                    <div class="relative inline-flex items-center">
+                        <span
+                            class="pointer-events-none absolute left-2.5 h-2 w-2 rounded-full"
+                            :class="(user.resident_type || 'inquilino') === 'residente' ? 'bg-emerald-500' : 'bg-slate-400'"
+                        ></span>
+                        <select
+                            :value="user.resident_type || 'inquilino'"
+                            @change="changeResidentType(user, $event.target.value)"
+                            aria-label="Cambiar rol secundario"
+                            class="appearance-none bg-none rounded-full border pl-6 pr-7 py-1 text-xs font-semibold leading-4 cursor-pointer shadow-sm transition-colors focus:outline-none focus:ring-2"
+                            :class="(user.resident_type || 'inquilino') === 'residente'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 focus:ring-emerald-500/30 focus:border-emerald-400'
+                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 focus:ring-slate-400/30 focus:border-slate-300'"
+                        >
+                            <option value="inquilino" class="bg-white text-slate-800 font-medium">Inquilino</option>
+                            <option value="residente" class="bg-white text-slate-800 font-medium">Residente</option>
+                        </select>
+                        <i
+                            class="bi bi-chevron-down pointer-events-none absolute right-2.5 text-[10px]"
+                            :class="(user.resident_type || 'inquilino') === 'residente' ? 'text-emerald-700' : 'text-slate-500'"
+                        ></i>
+                    </div>
                 </td>
                 <td class="border px-4 py-2 text-center" data-label="Acciones">
                     <PrimaryButton class="m-1" @click="editUser(user.id)">
