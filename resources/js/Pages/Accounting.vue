@@ -22,6 +22,26 @@ const filteredMovements = computed(() => {
     return movements.filter((m) => m.type === directionFilter.value);
 });
 
+const groupedMovements = computed(() => {
+    const groups = new Map();
+    for (const m of filteredMovements.value) {
+        const key = `${m.type}:${m.category_name}`;
+        if (!groups.has(key)) {
+            groups.set(key, {
+                key,
+                type: m.type,
+                category_name: m.category_name,
+                total: 0,
+                movements: [],
+            });
+        }
+        const group = groups.get(key);
+        group.total = Math.round((group.total + Number(m.amount || 0)) * 100) / 100;
+        group.movements.push(m);
+    }
+    return Array.from(groups.values()).sort((a, b) => b.total - a.total);
+});
+
 async function fetchAccounting(period = '') {
     loading.value = true;
     error.value = null;
@@ -136,7 +156,9 @@ onMounted(() => {
                     <div class="p-4 border-b border-gray-100 space-y-3">
                         <div class="flex items-center justify-between">
                             <h3 class="text-sm font-bold text-gray-900">Desglose de movimientos</h3>
-                            <span class="text-xs text-gray-500">{{ filteredMovements.length }} movs</span>
+                            <span class="text-xs text-gray-500">
+                                {{ groupedMovements.length }} {{ groupedMovements.length === 1 ? 'tipo' : 'tipos' }} · {{ filteredMovements.length }} movs
+                            </span>
                         </div>
 
                         <div class="flex gap-1 p-1 bg-gray-100 rounded-lg text-xs font-semibold">
@@ -171,34 +193,57 @@ onMounted(() => {
                         No hay movimientos en esta vista.
                     </div>
 
-                    <ul v-else class="divide-y divide-gray-100">
-                        <li v-for="m in filteredMovements" :key="m.id" class="px-4 py-3 flex items-start justify-between gap-3">
-                            <div class="min-w-0 space-y-1">
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="text-xs font-medium text-gray-500 tabular-nums">
-                                        {{ formatShortDate(m.movement_date) }}
-                                    </span>
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-                                        {{ m.category_name }}
-                                    </span>
+                    <div v-else class="divide-y divide-gray-100">
+                        <details
+                            v-for="group in groupedMovements"
+                            :key="`${selectedPeriod}-${directionFilter}-${group.key}`"
+                            class="group"
+                        >
+                            <summary class="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden hover:bg-gray-50/70 transition">
+                                <div class="min-w-0">
+                                    <div class="text-sm font-semibold text-gray-900 truncate">
+                                        {{ group.category_name }}
+                                    </div>
+                                    <div class="text-xs text-gray-500 mt-0.5">
+                                        {{ group.movements.length }} {{ group.movements.length === 1 ? 'movimiento' : 'movimientos' }}
+                                    </div>
                                 </div>
 
-                                <p v-if="m.is_unlocked && m.concept" class="text-sm text-gray-800 break-words">
-                                    {{ m.concept }}
-                                </p>
-                                <p v-else class="text-xs text-gray-400 flex items-center gap-1">
-                                    <i class="bi bi-lock"></i> Concepto oculto
-                                </p>
-                            </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span
+                                        class="text-sm font-bold tabular-nums whitespace-nowrap"
+                                        :class="group.type === 'income' ? 'text-emerald-600' : 'text-rose-600'"
+                                    >
+                                        {{ group.type === 'income' ? '+' : '-' }}{{ formatCurrency(group.total) }}
+                                    </span>
+                                    <i class="bi bi-chevron-down text-xs text-gray-400 transition-transform duration-150 group-open:rotate-180"></i>
+                                </div>
+                            </summary>
 
-                            <div
-                                class="text-sm font-semibold tabular-nums whitespace-nowrap shrink-0"
-                                :class="m.type === 'income' ? 'text-emerald-600' : 'text-rose-600'"
-                            >
-                                {{ m.type === 'income' ? '+' : '-' }}{{ formatCurrency(m.amount) }}
-                            </div>
-                        </li>
-                    </ul>
+                            <ul class="bg-gray-50/70 border-t border-gray-100 divide-y divide-gray-100">
+                                <li v-for="m in group.movements" :key="m.id" class="px-4 py-2.5 flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <span class="text-xs font-medium text-gray-500 tabular-nums">
+                                            {{ formatShortDate(m.movement_date) }}
+                                        </span>
+                                        <p
+                                            class="text-sm break-words mt-0.5"
+                                            :class="m.is_unlocked && m.concept ? 'text-gray-800' : 'text-gray-500'"
+                                        >
+                                            {{ m.is_unlocked && m.concept ? m.concept : m.category_name }}
+                                        </p>
+                                    </div>
+
+                                    <div
+                                        class="text-sm font-medium tabular-nums whitespace-nowrap shrink-0"
+                                        :class="m.type === 'income' ? 'text-emerald-600' : 'text-rose-600'"
+                                    >
+                                        {{ m.type === 'income' ? '+' : '-' }}{{ formatCurrency(m.amount) }}
+                                    </div>
+                                </li>
+                            </ul>
+                        </details>
+                    </div>
                 </div>
 
                 <div v-else class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 text-center text-sm text-gray-500">
