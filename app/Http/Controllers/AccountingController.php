@@ -2,11 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\AccountingStatementUploadedMail;
 use App\Models\AccountingCategory;
 use App\Models\AccountingMovement;
 use App\Models\AccountingStatement;
+use App\Models\User;
+use App\Notifications\AccountingStatementPushNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 
 class AccountingController extends Controller
 {
@@ -279,12 +285,58 @@ class AccountingController extends Controller
         });
 
         $statement->loadCount('movements');
+        $this->notifyAdminsStatementUploaded($statement);
 
         return response()->json([
             'message' => 'Estado de cuenta guardado como versión preliminar.',
             'statement' => $statement,
             'movements_count' => $statement->movements_count,
         ], $createdNew ? 201 : 200);
+    }
+
+    private function notifyAdminsStatementUploaded(AccountingStatement $statement): void
+    {
+        $adminEmails = User::where('role_id', 1)
+            ->whereNotNull('email')
+            ->pluck('email')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if (! empty($adminEmails)) {
+            if (config('mail.default') === 'resend' && empty(config('services.resend.key')) && empty(config('resend.api_key'))) {
+                Log::warning('No se encontró la API key de Resend (RESEND_KEY); no se envió el correo de contabilidad.', [
+                    'statement_id' => $statement->id,
+                    'period' => $statement->period,
+                ]);
+            } else {
+                try {
+                    Mail::to($adminEmails)->send(new AccountingStatementUploadedMail($statement));
+                } catch (\Throwable $e) {
+                    Log::error('Error al enviar correo de estado de cuenta: ' . $e->getMessage(), [
+                        'statement_id' => $statement->id,
+                        'period' => $statement->period,
+                    ]);
+                }
+            }
+        }
+
+        if (empty(config('webpush.vapid.public_key')) || empty(config('webpush.vapid.private_key'))) {
+            return;
+        }
+
+        try {
+            $pushAdmins = User::where('role_id', 1)->whereHas('pushSubscriptions')->get();
+            if ($pushAdmins->isNotEmpty()) {
+                Notification::send($pushAdmins, new AccountingStatementPushNotification($statement));
+            }
+        } catch (\Throwable $e) {
+            Log::error('Error al enviar notificación push de estado de cuenta: ' . $e->getMessage(), [
+                'statement_id' => $statement->id,
+                'period' => $statement->period,
+            ]);
+        }
     }
 
     /**
@@ -295,6 +347,7 @@ class AccountingController extends Controller
         $validated = $request->validate([
             'initial_balance' => 'sometimes|numeric',
             'status' => 'sometimes|in:draft,published',
+            'movements_unlocked' => 'sometimes|boolean',
         ]);
 
         $statement = AccountingStatement::findOrFail($id);
@@ -313,6 +366,10 @@ class AccountingController extends Controller
                 $statement->approved_by = null;
                 $statement->approved_at = null;
             }
+        }
+
+        if (array_key_exists('movements_unlocked', $validated)) {
+            $statement->movements()->update(['is_unlocked' => (bool) $validated['movements_unlocked']]);
         }
 
         $statement->recalculateTotals();

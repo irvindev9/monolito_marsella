@@ -69,75 +69,79 @@ async function deleteUser(id) {
             placeholder="Nombre, email o domicilio..."
         />
     </div>
-    <table class="table-fixed border table-records table-responsive-cards">
-        <thead>
-            <tr>
-                <th class="px-4 py-2.5 md:w-[22%]">Nombre</th>
-                <th class="px-4 py-2.5 md:w-[28%]">Email</th>
-                <th class="px-4 py-2.5 md:w-[19%]">Domicilio</th>
-                <th class="px-4 py-2.5 md:w-[15%] md:text-center">Rol secundario</th>
-                <th class="px-4 py-2.5 md:w-[16%] md:text-center">Acciones</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr v-for="user in filteredUsers" :key="user.id">
-                <td class="border px-4 py-2" data-label="Nombre">
-                    {{ user.name }}
-                    <span v-if="user.is_primary" class="inline-flex items-center gap-1 text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full ml-1" title="Usuario principal">
-                        <i class="bi bi-star-fill"></i> Principal
-                    </span>
-                </td>
-                <td class="border px-4 py-2 break-all" data-label="Email">{{ user.email }}</td>
-                <td class="border px-4 py-2" data-label="Domicilio">
-                    <button
-                        v-if="user.house"
-                        type="button"
-                        class="text-blue-600 hover:underline text-left"
-                        @click="store.openAddressDetail(user.house.id)"
-                    >
-                        {{ `${user.house.street.name} ${user.house.house_number}` }}
-                    </button>
-                </td>
-                <td class="border px-3 py-2 md:text-center" data-label="Rol secundario">
-                    <div class="relative inline-flex items-center">
-                        <span
-                            class="pointer-events-none absolute left-2.5 h-2 w-2 rounded-full"
-                            :class="(user.resident_type || 'inquilino') === 'residente' ? 'bg-emerald-500' : 'bg-slate-400'"
-                        ></span>
-                        <select
-                            :value="user.resident_type || 'inquilino'"
-                            @change="changeResidentType(user, $event.target.value)"
-                            aria-label="Cambiar rol secundario"
-                            class="appearance-none bg-none rounded-full border pl-6 pr-7 py-1 text-xs font-semibold leading-4 cursor-pointer shadow-sm transition-colors focus:outline-none focus:ring-2"
-                            :class="(user.resident_type || 'inquilino') === 'residente'
-                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 focus:ring-emerald-500/30 focus:border-emerald-400'
-                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 focus:ring-slate-400/30 focus:border-slate-300'"
+    <div class="w-full overflow-x-auto">
+        <table class="table-auto border table-records table-responsive-cards">
+            <thead>
+                <tr>
+                    <th class="px-3 py-2.5 text-left">Nombre</th>
+                    <th class="px-3 py-2.5 text-left">Email</th>
+                    <th class="px-3 py-2.5 text-left">Domicilio</th>
+                    <th class="px-3 py-2.5 md:text-center whitespace-nowrap">Rol secundario</th>
+                    <th class="px-3 py-2.5 md:text-center whitespace-nowrap">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="user in filteredUsers" :key="user.id">
+                    <td class="border px-3 py-2" data-label="Nombre">
+                        {{ user.name }}
+                        <span v-if="user.is_primary" class="inline-flex items-center gap-1 text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full ml-1" title="Usuario principal">
+                            <i class="bi bi-star-fill"></i> Principal
+                        </span>
+                    </td>
+                    <td class="border px-3 py-2 break-all" data-label="Email">{{ user.email }}</td>
+                    <td class="border px-3 py-2" data-label="Domicilio">
+                        <button
+                            v-if="user.house"
+                            type="button"
+                            class="text-blue-600 hover:underline text-left"
+                            @click="store.openAddressDetail(user.house.id)"
                         >
-                            <option value="inquilino" class="bg-white text-slate-800 font-medium">Inquilino</option>
-                            <option value="residente" class="bg-white text-slate-800 font-medium">Residente</option>
-                        </select>
-                        <i
-                            class="bi bi-chevron-down pointer-events-none absolute right-2.5 text-[10px]"
-                            :class="(user.resident_type || 'inquilino') === 'residente' ? 'text-emerald-700' : 'text-slate-500'"
-                        ></i>
-                    </div>
-                </td>
-                <td class="border px-4 py-2 text-center" data-label="Acciones">
-                    <PrimaryButton class="m-1" @click="editUser(user.id)">
-                        <i class="bi bi-pencil"></i>
-                        Editar
-                    </PrimaryButton>
-                    <DangerButton v-if="!user.house" @click="deleteUser(user.id)">
-                        <i class="bi bi-trash"></i>
-                        Borrar
-                    </DangerButton>
-                </td>
-            </tr>
-            <tr v-if="filteredUsers.length === 0">
-                <td colspan="5" class="border px-4 py-4 text-center text-gray-500">
-                    No se encontraron usuarios
-                </td>
-            </tr>
-        </tbody>
-    </table>
+                            {{ `${user.house.street.name} ${user.house.house_number}` }}
+                        </button>
+                    </td>
+                    <td class="border px-3 py-2 md:text-center whitespace-nowrap" data-label="Rol secundario">
+                        <div class="relative inline-flex items-center">
+                            <span
+                                class="pointer-events-none absolute left-2.5 h-2 w-2 rounded-full"
+                                :class="(user.resident_type || 'inquilino') === 'residente' ? 'bg-emerald-500' : 'bg-slate-400'"
+                            ></span>
+                            <select
+                                :value="user.resident_type || 'inquilino'"
+                                @change="changeResidentType(user, $event.target.value)"
+                                aria-label="Cambiar rol secundario"
+                                class="appearance-none bg-none rounded-full border pl-6 pr-7 py-1 text-xs font-semibold leading-4 cursor-pointer shadow-sm transition-colors focus:outline-none focus:ring-2"
+                                :class="(user.resident_type || 'inquilino') === 'residente'
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 focus:ring-emerald-500/30 focus:border-emerald-400'
+                                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 focus:ring-slate-400/30 focus:border-slate-300'"
+                            >
+                                <option value="inquilino" class="bg-white text-slate-800 font-medium">Inquilino</option>
+                                <option value="residente" class="bg-white text-slate-800 font-medium">Residente</option>
+                            </select>
+                            <i
+                                class="bi bi-chevron-down pointer-events-none absolute right-2.5 text-[10px]"
+                                :class="(user.resident_type || 'inquilino') === 'residente' ? 'text-emerald-700' : 'text-slate-500'"
+                            ></i>
+                        </div>
+                    </td>
+                    <td class="border px-3 py-2 md:text-center whitespace-nowrap" data-label="Acciones">
+                        <div class="inline-flex flex-wrap items-center justify-center gap-1.5">
+                            <PrimaryButton @click="editUser(user.id)">
+                                <i class="bi bi-pencil"></i>
+                                Editar
+                            </PrimaryButton>
+                            <DangerButton v-if="!user.house" @click="deleteUser(user.id)">
+                                <i class="bi bi-trash"></i>
+                                Borrar
+                            </DangerButton>
+                        </div>
+                    </td>
+                </tr>
+                <tr v-if="filteredUsers.length === 0">
+                    <td colspan="5" class="border px-4 py-4 text-center text-gray-500">
+                        No se encontraron usuarios
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 </template>

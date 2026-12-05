@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -36,6 +37,13 @@ class AccountingStatement extends Model
     public function approver()
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function periodLabel(): string
+    {
+        return Carbon::createFromFormat('!Y-m', $this->period)
+            ->locale('es')
+            ->translatedFormat('F \d\e Y');
     }
 
     /**

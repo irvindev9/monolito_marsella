@@ -57,7 +57,7 @@ watch(() => store.activeTab, () => {
                 <AdminNavbar />
             </div>
 
-            <div id="body" class="w-full px-4 sm:mx-auto mt-3 bg-white rounded" :class="activeTab === 'accounting' ? 'sm:w-4/5' : 'sm:w-3/5'">
+            <div id="body" class="w-full min-w-0 px-4 sm:mx-auto mt-3 bg-white rounded" :class="['accounting', 'users'].includes(activeTab) ? 'sm:w-4/5' : 'sm:w-3/5'">
                 <Users v-if="activeTab === 'users'" />
 
                 <Addresses v-if="activeTab === 'address'" />

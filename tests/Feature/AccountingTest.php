@@ -3,10 +3,14 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\VerifyCsrfToken;
+use App\Mail\AccountingStatementUploadedMail;
 use App\Models\AccountingCategory;
 use App\Models\AccountingStatement;
 use App\Models\User;
+use App\Notifications\AccountingStatementPushNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class AccountingTest extends TestCase
@@ -384,5 +388,102 @@ class AccountingTest extends TestCase
         $this->actingAs($admin)
             ->postJson('/api/accounting/categories', ['name' => 'Otro'])
             ->assertStatus(419);
+    }
+
+    public function test_admin_can_toggle_all_statement_concepts_visibility(): void
+    {
+        $admin = User::factory()->create(['role_id' => 1]);
+        $category = AccountingCategory::firstOrCreate(['name' => 'Mantenimiento']);
+        $statement = AccountingStatement::create([
+            'period' => '2026-10',
+            'status' => 'draft',
+            'initial_balance' => 1000,
+        ]);
+
+        $m1 = $statement->movements()->create([
+            'accounting_category_id' => $category->id,
+            'movement_date' => '2026-10-05',
+            'type' => 'expense',
+            'normalized_concept' => 'Pintura',
+            'amount' => 250,
+            'is_unlocked' => false,
+        ]);
+        $m2 = $statement->movements()->create([
+            'accounting_category_id' => $category->id,
+            'movement_date' => '2026-10-10',
+            'type' => 'income',
+            'normalized_concept' => 'Cuota',
+            'amount' => 500,
+            'is_unlocked' => true,
+        ]);
+
+        // Unlock all
+        $this->actingAs($admin)
+            ->putJson("/api/accounting/statements/{$statement->id}", ['movements_unlocked' => true])
+            ->assertOk();
+
+        $this->assertTrue((bool) $m1->fresh()->is_unlocked);
+        $this->assertTrue((bool) $m2->fresh()->is_unlocked);
+
+        // Lock all
+        $this->actingAs($admin)
+            ->putJson("/api/accounting/statements/{$statement->id}", ['movements_unlocked' => false])
+            ->assertOk();
+
+        $this->assertFalse((bool) $m1->fresh()->is_unlocked);
+        $this->assertFalse((bool) $m2->fresh()->is_unlocked);
+    }
+
+    public function test_import_draft_notifies_admins_by_email_and_push(): void
+    {
+        Mail::fake();
+        Notification::fake();
+
+        config([
+            'webpush.vapid.public_key' => 'test-public',
+            'webpush.vapid.private_key' => 'test-private',
+        ]);
+
+        $adminWithPush = User::factory()->create(['role_id' => 1]);
+        $adminWithPush->updatePushSubscription('https://example.com/push/admin', 'p256dh', 'auth');
+
+        $adminWithoutPush = User::factory()->create(['role_id' => 1]);
+
+        $resident = User::factory()->create(['role_id' => 2, 'resident_type' => 'residente']);
+        $resident->updatePushSubscription('https://example.com/push/resident', 'p256dh', 'auth');
+
+        $this->actingAs($adminWithPush)
+            ->postJson('/api/accounting/statements/import', [
+                'period' => '2026-11',
+                'initial_balance' => 70565.60,
+                'movements' => [
+                    [
+                        'movement_date' => '2026-11-04',
+                        'type' => 'expense',
+                        'category_name' => 'Servicios',
+                        'normalized_concept' => 'Pago CFE',
+                        'amount' => 3217.00,
+                    ],
+                ],
+            ])
+            ->assertStatus(201);
+
+        Mail::assertSent(AccountingStatementUploadedMail::class, function (AccountingStatementUploadedMail $mail) use ($adminWithPush, $adminWithoutPush, $resident) {
+            return $mail->hasTo($adminWithPush->email)
+                && $mail->hasTo($adminWithoutPush->email)
+                && ! $mail->hasTo($resident->email)
+                && str_contains($mail->envelope()->subject, 'noviembre de 2026')
+                && str_contains($mail->render(), 'noviembre de 2026');
+        });
+
+        Notification::assertSentTo($adminWithPush, AccountingStatementPushNotification::class, function (AccountingStatementPushNotification $notification) use ($adminWithPush) {
+            $push = $notification->toWebPush($adminWithPush, $notification)->toArray();
+
+            return str_contains($push['title'] ?? '', 'noviembre de 2026')
+                && str_contains($push['body'] ?? '', 'noviembre de 2026');
+        });
+
+        Notification::assertNotSentTo($adminWithoutPush, AccountingStatementPushNotification::class);
+        Notification::assertNotSentTo($resident, AccountingStatementPushNotification::class);
     }
 }
