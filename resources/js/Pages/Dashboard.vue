@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import LoadingScreen from '@/Components/LoadingScreen.vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import { DatePicker } from 'v-calendar';
 import { ref, computed, onMounted } from 'vue';
 import { format, isSameDay } from 'date-fns';
@@ -18,6 +18,14 @@ const reservations = ref([]);
 
 const attrs = ref([]);
 const pickDate = ref(new Date());
+
+const page = usePage();
+const isAdmin = computed(() => page.props.auth?.user?.role_id === 1);
+const now = new Date();
+const currentMonthPage = {
+    month: now.getMonth() + 1,
+    year: now.getFullYear(),
+};
 
 // Cleaning data
 const cleaningData = ref({ host: null, reviewers: [] });
@@ -362,7 +370,14 @@ function updateCalendarAttrs() {
                 </div>
 
                 <div class="mrs-card mrs-calendar-card">
-                    <DatePicker expanded v-model="pickDate" :attributes="attrs" timezone="America/Denver" />
+                    <DatePicker
+                        expanded
+                        v-model="pickDate"
+                        :attributes="attrs"
+                        :initial-page="currentMonthPage"
+                        :min-page="isAdmin ? undefined : currentMonthPage"
+                        timezone="America/Denver"
+                    />
                 </div>
 
                 <div class="mrs-actions">
