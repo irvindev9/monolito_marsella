@@ -486,4 +486,55 @@ class AccountingTest extends TestCase
         Notification::assertNotSentTo($adminWithoutPush, AccountingStatementPushNotification::class);
         Notification::assertNotSentTo($resident, AccountingStatementPushNotification::class);
     }
+
+    public function test_mcp_bundle_requires_authenticated_mcp_admin_token(): void
+    {
+        $admin = User::factory()->create(['role_id' => 1]);
+        $resident = User::factory()->create(['role_id' => 2, 'resident_type' => 'residente']);
+
+        // Unauthenticated
+        $this->getJson('/api/mcp/bundle')->assertStatus(401);
+
+        // Non-admin with MCP token -> 403
+        $residentToken = $resident->createToken('resident-mcp', ['accounting:mcp'])->plainTextToken;
+        $this->withHeader('Authorization', "Bearer {$residentToken}")
+            ->getJson('/api/mcp/bundle')
+            ->assertStatus(403);
+        $this->app['auth']->forgetGuards();
+
+        // Admin with web session (not MCP PAT) -> 403
+        $this->actingAs($admin)
+            ->getJson('/api/mcp/bundle')
+            ->assertStatus(403);
+        $this->app['auth']->forgetGuards();
+
+        // Admin with PAT lacking accounting:mcp ability -> 403
+        $limitedToken = $admin->createToken('other-token', ['other:ability'])->plainTextToken;
+        $this->withHeader('Authorization', "Bearer {$limitedToken}")
+            ->getJson('/api/mcp/bundle')
+            ->assertStatus(403);
+        $this->app['auth']->forgetGuards();
+
+        // Admin with valid MCP token -> 200 with verified SHA-256 hashes
+        $mcpToken = $admin->createToken('marsella-accounting-mcp', ['accounting:mcp'])->plainTextToken;
+        $response = $this->withHeader('Authorization', "Bearer {$mcpToken}")
+            ->getJson('/api/mcp/bundle')
+            ->assertOk()
+            ->assertJsonStructure([
+                'version',
+                'sha256',
+                'index_sha256',
+                'package_sha256',
+                'updated_at',
+                'files' => ['index.js', 'package.json'],
+            ]);
+
+        $indexSha = $response->json('index_sha256');
+        $packageSha = $response->json('package_sha256');
+        $files = $response->json('files');
+
+        $this->assertSame(hash('sha256', $files['index.js']), $indexSha);
+        $this->assertSame(hash('sha256', $files['package.json']), $packageSha);
+        $this->assertSame(hash('sha256', $indexSha.':'.$packageSha), $response->json('sha256'));
+    }
 }

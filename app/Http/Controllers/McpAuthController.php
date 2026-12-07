@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class McpAuthController extends Controller
 {
@@ -105,6 +106,45 @@ class McpAuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role_id' => $user->role_id,
+            ],
+        ]);
+    }
+
+    public function bundle(Request $request)
+    {
+        $token = $request->user()?->currentAccessToken();
+        if (! ($token instanceof PersonalAccessToken) || ! $token->can('accounting:mcp')) {
+            return response()->json([
+                'message' => 'Acceso exclusivo para clientes MCP autenticados.',
+            ], 403);
+        }
+
+        $indexPath = base_path('mcp/marsella-accounting/index.js');
+        $packagePath = base_path('mcp/marsella-accounting/package.json');
+
+        if (! is_file($indexPath) || ! is_file($packagePath)) {
+            return response()->json([
+                'message' => 'No se encontraron los archivos del conector MCP.',
+            ], 404);
+        }
+
+        $indexContent = str_replace("\r\n", "\n", file_get_contents($indexPath));
+        $packageContent = str_replace("\r\n", "\n", file_get_contents($packagePath));
+        $version = json_decode($packageContent, true)['version'] ?? '1.0.0';
+
+        $indexSha = hash('sha256', $indexContent);
+        $packageSha = hash('sha256', $packageContent);
+        $bundleSha = hash('sha256', $indexSha.':'.$packageSha);
+
+        return response()->json([
+            'version' => $version,
+            'sha256' => $bundleSha,
+            'index_sha256' => $indexSha,
+            'package_sha256' => $packageSha,
+            'updated_at' => gmdate('c', max(filemtime($indexPath), filemtime($packagePath))),
+            'files' => [
+                'index.js' => $indexContent,
+                'package.json' => $packageContent,
             ],
         ]);
     }

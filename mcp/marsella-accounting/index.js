@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,7 +42,7 @@ function textResult(payload, isError = false) {
   };
 }
 
-async function rawFetch(method, apiPath, body = null, token = null) {
+async function rawFetch(method, apiPath, body = null, token = null, signal = undefined) {
   const headers = {
     Accept: 'application/json',
     'Content-Type': 'application/json',
@@ -54,6 +55,7 @@ async function rawFetch(method, apiPath, body = null, token = null) {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
+    signal,
   });
 
   const text = await res.text();
@@ -65,6 +67,57 @@ async function rawFetch(method, apiPath, body = null, token = null) {
   }
 
   return { ok: res.ok, status: res.status, data: json };
+}
+
+function normalizeLF(content) {
+  return String(content).replace(/\r\n/g, '\n');
+}
+
+function sha256(content) {
+  return crypto.createHash('sha256').update(normalizeLF(content), 'utf8').digest('hex');
+}
+
+function getLocalBundleState() {
+  const indexContent = normalizeLF(fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8'));
+  const packageContent = normalizeLF(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+  const indexSha = sha256(indexContent);
+  const packageSha = sha256(packageContent);
+  let version = '1.0.0';
+  try {
+    version = JSON.parse(packageContent).version || '1.0.0';
+  } catch {
+    // Fallback to default version
+  }
+  return {
+    version,
+    index_sha256: indexSha,
+    package_sha256: packageSha,
+    sha256: sha256(`${indexSha}:${packageSha}`),
+  };
+}
+
+let updateCheckDone = false;
+let pendingUpdateNotice = null;
+
+async function checkUpdateNoticeOnce(token) {
+  if (updateCheckDone || !token) return pendingUpdateNotice;
+  updateCheckDone = true;
+  try {
+    const res = await rawFetch('GET', '/api/mcp/bundle', null, token, AbortSignal.timeout(3000));
+    if (!res.ok || !res.data?.sha256) return null;
+    const local = getLocalBundleState();
+    if (res.data.sha256 !== local.sha256) {
+      pendingUpdateNotice = {
+        available: true,
+        local_version: local.version,
+        remote_version: res.data.version,
+        message: 'Hay una nueva versión disponible del MCP marsella-accounting (incluye reglas o mejoras actualizadas). Pide ejecutar marsella_self_update para actualizarlo.',
+      };
+    }
+  } catch {
+    // Ignore passive update check failures
+  }
+  return pendingUpdateNotice;
 }
 
 async function resolveAuthToken() {
@@ -121,6 +174,7 @@ const server = new McpServer(
       '- Transferencias de vecinos de $500 MXN: son pagos de la cuota mensual de mantenimiento hechos por transferencia -> category_name = "BeResident", normalized_concept = "Pago mantenimiento por transferencia".',
       '- Transferencias de vecinos de $300, $600 o $900 MXN: son pagos de reserva del salón/terraza (1, 2 o 3 fechas; límite actual de 3 fechas) -> category_name = "Terraza", normalized_concept = "Pago reserva terraza" (indicando 2 o 3 fechas cuando aplique).',
       '- Privacidad: conservar la referencia original del banco en original_concept, pero omitir nombres de vecinos, domicilios y referencias bancarias en normalized_concept.',
+      '- Actualizaciones del MCP: al iniciar una sesión de contabilidad o cuando el usuario lo pida, puedes verificar actualizaciones con marsella_check_update y aplicarlas con marsella_self_update.',
     ].join('\n'),
   },
 );
@@ -182,10 +236,13 @@ server.tool(
       });
     }
 
+    const updateNotice = await checkUpdateNoticeOnce(token);
+
     return textResult({
       authenticated: true,
       api_url: API_URL,
       user: meRes.data.user,
+      ...(updateNotice ? { update_notice: updateNotice } : {}),
     });
   },
 );
@@ -236,8 +293,109 @@ server.tool(
   {},
   async () => {
     try {
-      const data = await apiRequest('GET', '/api/accounting/statements');
-      return textResult(data);
+      const token = await resolveAuthToken();
+      const [data, updateNotice] = await Promise.all([
+        apiRequest('GET', '/api/accounting/statements'),
+        checkUpdateNoticeOnce(token),
+      ]);
+      return textResult({
+        ...data,
+        ...(updateNotice ? { update_notice: updateNotice } : {}),
+      });
+    } catch (err) {
+      return textResult(err.message, true);
+    }
+  },
+);
+
+server.tool(
+  'marsella_check_update',
+  'Verifica si existe una nueva versión o actualización de reglas del conector MCP marsella-accounting.',
+  {},
+  async () => {
+    try {
+      const remote = await apiRequest('GET', '/api/mcp/bundle');
+      const local = getLocalBundleState();
+      const upToDate = remote.sha256 === local.sha256;
+      const needsNpmInstall = remote.package_sha256 !== local.package_sha256;
+      pendingUpdateNotice = upToDate
+        ? null
+        : {
+            available: true,
+            local_version: local.version,
+            remote_version: remote.version,
+            message: 'Hay una nueva versión disponible del MCP marsella-accounting. Ejecuta marsella_self_update para actualizarlo.',
+          };
+
+      return textResult({
+        up_to_date: upToDate,
+        local_version: local.version,
+        remote_version: remote.version,
+        local_sha256: local.sha256,
+        remote_sha256: remote.sha256,
+        needs_npm_install: needsNpmInstall,
+        updated_at: remote.updated_at,
+        message: upToDate
+          ? 'Ya tienes la última versión del MCP marsella-accounting.'
+          : 'Hay una nueva versión disponible. Ejecuta marsella_self_update para actualizar.',
+      });
+    } catch (err) {
+      return textResult(err.message, true);
+    }
+  },
+);
+
+server.tool(
+  'marsella_self_update',
+  'Descarga e instala automáticamente la última versión y reglas del conector MCP marsella-accounting.',
+  {},
+  async () => {
+    try {
+      const remote = await apiRequest('GET', '/api/mcp/bundle');
+      const local = getLocalBundleState();
+
+      if (remote.sha256 === local.sha256) {
+        pendingUpdateNotice = null;
+        return textResult({
+          updated: false,
+          version: local.version,
+          message: 'Ya tienes la última versión del MCP.',
+        });
+      }
+
+      const nextIndex = normalizeLF(remote.files?.['index.js'] ?? '');
+      const nextPackage = normalizeLF(remote.files?.['package.json'] ?? '');
+      if (!nextIndex || !nextPackage || sha256(nextIndex) !== remote.index_sha256 || sha256(nextPackage) !== remote.package_sha256) {
+        return textResult('UPDATE_ABORTED: La verificación de integridad (SHA-256) del paquete remoto falló.', true);
+      }
+
+      const writeAtomically = (filename, content) => {
+        const targetPath = path.join(__dirname, filename);
+        const tmpPath = path.join(__dirname, `${filename}.tmp`);
+        const bakPath = path.join(__dirname, `${filename}.bak`);
+        if (fs.existsSync(targetPath)) {
+          fs.copyFileSync(targetPath, bakPath);
+        }
+        fs.writeFileSync(tmpPath, content, 'utf8');
+        fs.renameSync(tmpPath, targetPath);
+      };
+
+      writeAtomically('index.js', nextIndex);
+      const needsNpmInstall = remote.package_sha256 !== local.package_sha256;
+      if (needsNpmInstall) {
+        writeAtomically('package.json', nextPackage);
+      }
+
+      pendingUpdateNotice = null;
+      return textResult({
+        updated: true,
+        previous_version: local.version,
+        new_version: remote.version,
+        needs_npm_install: needsNpmInstall,
+        message: needsNpmInstall
+          ? 'MCP actualizado correctamente (incluye cambios en package.json). Ejecuta nuevamente el instalador de tu sistema (instalar-windows.bat / instalar-mac.command) y reinicia Claude Desktop o Antigravity.'
+          : 'MCP actualizado correctamente. Cierra por completo y vuelve a abrir (o recarga el servidor MCP) en Claude Desktop / Antigravity para aplicar los cambios.',
+      });
     } catch (err) {
       return textResult(err.message, true);
     }

@@ -39,3 +39,7 @@ Agrega esta entrada en `~/.gemini/config/mcp_config.json` (Antigravity) o en `cl
 - **Transferencia de vecino por $500 MXN**: cuota mensual de mantenimiento pagada por transferencia directa -> categoría `BeResident`, concepto normalizado `"Pago mantenimiento por transferencia"`.
 - **Transferencia de vecino por $300, $600 o $900 MXN**: pago de reserva del salón/terraza (1, 2 o 3 fechas; límite actual de 3 fechas) -> categoría `Terraza`, concepto normalizado `"Pago reserva terraza"` (indicando 2 o 3 fechas cuando aplique).
 - **Privacidad**: guardar la referencia literal del banco en `original_concept` y omitir nombres, domicilios o datos bancarios en `normalized_concept`.
+
+## Actualización desde el chat
+- Con una sesión MCP activa, puedes ejecutar `marsella_check_update` para comparar tu versión local contra `GET /api/mcp/bundle` y `marsella_self_update` para descargar e instalar la última versión preservando `.auth.json`.
+- Al consultar `marsella_auth_status` o `marsella_list_statements`, el servidor también revisa una vez por sesión si existe una actualización disponible.

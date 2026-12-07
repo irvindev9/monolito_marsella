@@ -20,3 +20,5 @@ yarn-error.log
 /.vscode
 /mcp/marsella-accounting/node_modules
 /mcp/marsella-accounting/.auth.json
+/mcp-to-share/node_modules
+/mcp-to-share/.auth.json

@@ -107,6 +107,7 @@ Route::middleware(['auth:sanctum', 'verified', 'admin:sanctum'])->group(function
 
     Route::post('/mcp/auth/approve', [McpAuthController::class, 'approve'])->name('mcp.auth.approve');
     Route::get('/mcp/auth/me', [McpAuthController::class, 'me'])->name('mcp.auth.me');
+    Route::get('/mcp/bundle', [McpAuthController::class, 'bundle'])->name('mcp.bundle');
 
     Route::get('/accounting/drafts-count', [AccountingController::class, 'draftsCount'])->name('accounting.draftsCount');
     Route::get('/accounting/categories', [AccountingController::class, 'categories'])->name('accounting.categories.index');
