@@ -108,10 +108,22 @@ async function apiRequest(method, apiPath, body = null) {
   return res.data;
 }
 
-const server = new McpServer({
-  name: 'marsella-accounting',
-  version: '1.0.0',
-});
+const server = new McpServer(
+  {
+    name: 'marsella-accounting',
+    version: '1.0.0',
+  },
+  {
+    instructions: [
+      'Contexto de contabilidad de Marsella Etapa 1:',
+      '- La comunidad usa BeResident para automatización de accesos y recaudación de la cuota mensual de mantenimiento ($500 MXN). La plataforma también gestiona reservas del salón/terraza ($300 MXN por fecha, máximo 3 fechas).',
+      '- Retiros de BeResident (ej. "Ret. bR" / "AUTORIDAD EN PROYECTOS S.A. DE C.V."): category_name = "BeResident", normalized_concept = "Retiro cuotas BeResident".',
+      '- Transferencias de vecinos de $500 MXN: son pagos de la cuota mensual de mantenimiento hechos por transferencia -> category_name = "BeResident", normalized_concept = "Pago mantenimiento por transferencia".',
+      '- Transferencias de vecinos de $300, $600 o $900 MXN: son pagos de reserva del salón/terraza (1, 2 o 3 fechas; límite actual de 3 fechas) -> category_name = "Terraza", normalized_concept = "Pago reserva terraza" (indicando 2 o 3 fechas cuando aplique).',
+      '- Privacidad: conservar la referencia original del banco en original_concept, pero omitir nombres de vecinos, domicilios y referencias bancarias en normalized_concept.',
+    ].join('\n'),
+  },
+);
 
 server.tool(
   'marsella_auth_login',
@@ -250,7 +262,7 @@ server.tool(
 
 server.tool(
   'marsella_save_statement_draft',
-  'Sube o actualiza un estado de cuenta mensual clasificado como versión preliminar (draft) para revisión del administrador.',
+  'Sube o actualiza un estado de cuenta mensual clasificado como versión preliminar (draft) para revisión del administrador. Reglas de ingresos de vecinos: $500 = mantenimiento (BeResident / "Pago mantenimiento por transferencia"); $300, $600 o $900 = reserva de terraza de 1, 2 o 3 fechas (Terraza / "Pago reserva terraza").',
   {
     period: z.string().regex(/^\d{4}-\d{2}$/).describe('Periodo en formato YYYY-MM, ej. 2026-11'),
     initial_balance: z.number().describe('Saldo inicial del periodo'),

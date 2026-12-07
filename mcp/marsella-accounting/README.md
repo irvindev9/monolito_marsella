@@ -33,3 +33,9 @@ Agrega esta entrada en `~/.gemini/config/mcp_config.json` (Antigravity) o en `cl
 1. Pide al asistente ejecutar `marsella_auth_login`.
 2. Abre el enlace `/admin/mcp-authorize?code=...` en tu navegador e inicia sesión con tu cuenta de **Administrador**.
 3. Haz clic en **Autorizar acceso MCP** y confirma en el chat con `marsella_auth_status`.
+
+## Reglas de clasificación de ingresos
+- **Retiros de BeResident** (ej. `Ret. bR` / `AUTORIDAD EN PROYECTOS S.A. DE C.V.`): categoría `BeResident`, concepto normalizado `"Retiro cuotas BeResident"`.
+- **Transferencia de vecino por $500 MXN**: cuota mensual de mantenimiento pagada por transferencia directa -> categoría `BeResident`, concepto normalizado `"Pago mantenimiento por transferencia"`.
+- **Transferencia de vecino por $300, $600 o $900 MXN**: pago de reserva del salón/terraza (1, 2 o 3 fechas; límite actual de 3 fechas) -> categoría `Terraza`, concepto normalizado `"Pago reserva terraza"` (indicando 2 o 3 fechas cuando aplique).
+- **Privacidad**: guardar la referencia literal del banco en `original_concept` y omitir nombres, domicilios o datos bancarios en `normalized_concept`.

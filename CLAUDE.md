@@ -68,3 +68,8 @@ php artisan test     # Ejecutar tests (Pest)
 - **Restricciones**: Bloqueo de fechas/periodos por casa
 - **Directorio**: Entradas con fotos, validacion por casa del usuario
 - **Passwords**: Sistema de gestion de contrasenas vinculado a reservaciones
+- **Contabilidad y MCP (`marsella-accounting`)**: La comunidad usa **BeResident** para automatización de accesos y recaudación de la cuota mensual de mantenimiento ($500 MXN), y cobra $300 MXN por fecha de reserva del salón/terraza (límite actual de 3 fechas). Al clasificar estados de cuenta vía MCP:
+  - Retiros de BeResident (`Ret. bR` / `AUTORIDAD EN PROYECTOS S.A. DE C.V.`) -> categoría `BeResident` (`"Retiro cuotas BeResident"`).
+  - Transferencias de vecinos de **$500 MXN** -> cuota mensual de mantenimiento pagada por transferencia -> categoría `BeResident` (`"Pago mantenimiento por transferencia"`).
+  - Transferencias de vecinos de **$300, $600 o $900 MXN** -> pago de 1, 2 o 3 fechas del salón/terraza -> categoría `Terraza` (`"Pago reserva terraza"`).
+  - Mantener referencias bancarias/nombres/domicilios solo en `original_concept`, nunca en `normalized_concept`.
